@@ -11,6 +11,8 @@ entity input_fifo_axi_wrapper is
         s_axis_aclk      : in  std_logic;
         s_axis_aresetn   : in  std_logic;
         s_axis_tdata     : in  std_logic_vector(DATA_WIDTH-1 downto 0);
+        s_axis_tkeep     : in  std_logic_vector((DATA_WIDTH/8)-1 downto 0); 
+        s_axis_tlast     : in  std_logic;                                   
         s_axis_tvalid    : in  std_logic;
         s_axis_tready    : out std_logic;
         
@@ -29,16 +31,16 @@ architecture rtl of input_fifo_axi_wrapper is
     signal fifo_rst   : std_logic;
 
 begin
-
-    fifo_rst <= not s_axis_aresetn;
     
     fifo_wren     <= s_axis_tvalid and (not fifo_full);
     s_axis_tready <= not fifo_full;
-
+    
+    fifo_rst <= not s_axis_aresetn;
+    
     data_buffer_inst : entity work.async_fifo
     generic map (
         ADDR_WIDTH => FIFO_DEPTH,
-	DATA_WIDTH => DATA_WIDTH
+	    DATA_WIDTH => DATA_WIDTH
     )
     port map (
         rst    => fifo_rst,

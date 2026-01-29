@@ -5,7 +5,7 @@ use ieee.numeric_std.all;
 entity async_fifo is
     generic (
         ADDR_WIDTH : integer := 3; 
-	DATA_WIDTH : integer := 128
+	    DATA_WIDTH : integer := 128
     );
     port (
         rst    : in  std_logic;
@@ -99,11 +99,11 @@ begin
     end process;
 
     -- Empty/Full Flags
-    empty_i <= '1' when (rd_ptr_gray = wr_ptr_sync2) else '0';
+    empty_i <= '1' when ((rd_ptr_gray = wr_ptr_sync2) or rst ='1')else '0';
     
     full_i  <= '1' when (wr_ptr_gray(ADDR_WIDTH) /= rd_ptr_sync2(ADDR_WIDTH) and
                         wr_ptr_gray(ADDR_WIDTH-1) /= rd_ptr_sync2(ADDR_WIDTH-1) and
-                        wr_ptr_gray(ADDR_WIDTH-2 downto 0) = rd_ptr_sync2(ADDR_WIDTH-2 downto 0))
+                        wr_ptr_gray(ADDR_WIDTH-2 downto 0) = rd_ptr_sync2(ADDR_WIDTH-2 downto 0) and rst = '0')
                else '0';
 
 end architecture;

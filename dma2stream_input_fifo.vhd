@@ -8,6 +8,7 @@ entity input_fifo_axi_wrapper is
         DATA_WIDTH : integer := 128 
     );
     port (
+        -- DMA writes to the input FIFO (slave)
         s_axis_aclk      : in  std_logic;
         s_axis_aresetn   : in  std_logic;
         s_axis_tdata     : in  std_logic_vector(DATA_WIDTH-1 downto 0);
@@ -16,10 +17,11 @@ entity input_fifo_axi_wrapper is
         s_axis_tvalid    : in  std_logic;
         s_axis_tready    : out std_logic;
         
-        array_clk        : in  std_logic;
-        array_read_en    : in  std_logic;
-        array_data       : out std_logic_vector(DATA_WIDTH-1 downto 0);
-        array_data_valid : out std_logic
+        -- Matrix Multiplication Core (MMC) reads from the input FIFO
+        mmc_clk        : in  std_logic;
+        mmc_rden       : in  std_logic;
+        mmc_data       : out std_logic_vector(DATA_WIDTH-1 downto 0);
+        mmc_data_valid : out std_logic
     );
 end entity;
 
@@ -32,7 +34,7 @@ architecture rtl of input_fifo_axi_wrapper is
 
 begin
     
-    fifo_wren     <= s_axis_tvalid and (not fifo_full);
+    fifo_wren     <= s_axis_tvalid;
     s_axis_tready <= not fifo_full;
     
     fifo_rst <= not s_axis_aresetn;
@@ -40,7 +42,7 @@ begin
     data_buffer_inst : entity work.async_fifo
     generic map (
         ADDR_WIDTH => FIFO_DEPTH,
-	    DATA_WIDTH => DATA_WIDTH
+	DATA_WIDTH => DATA_WIDTH
     )
     port map (
         rst    => fifo_rst,
@@ -50,12 +52,12 @@ begin
         din    => s_axis_tdata,
         full   => fifo_full,
         
-        rd_clk => array_clk,
-        rd_en  => array_read_en,
-        dout   => array_data,
+        rd_clk => mmc_clk,
+        rd_en  => mmc_rden,
+        dout   => mmc_data,
         empty  => fifo_empty
     );
 
-    array_data_valid <= not fifo_empty;
+    mmc_data_valid <= not fifo_empty;
 
 end architecture;

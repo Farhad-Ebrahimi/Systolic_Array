@@ -28,7 +28,7 @@ architecture rtl of async_fifo is
     signal mem : mem_type;
 
     attribute ram_style : string;
-    attribute ram_style of mem : signal is "distributed";
+    attribute ram_style of mem : signal is "block";
 
     signal wr_ptr_bin, rd_ptr_bin   : unsigned(ADDR_WIDTH downto 0) := (others => '0');
     signal wr_ptr_gray, rd_ptr_gray : unsigned(ADDR_WIDTH downto 0) := (others => '0');

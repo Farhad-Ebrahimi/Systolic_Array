@@ -7,7 +7,7 @@ entity mmc_controller is
         clk : in std_logic;
         rst : in std_logic;
         mmc_done : out std_logic;
-        sync_cnt : out integer range 0 to 15; 
+        sync_cnt : out integer range 0 to 15;
         vdata_i : in std_logic; -- Valid data signal from input fifo
         rd_en : out std_logic; -- Read enable for input fifo
         grid_size : in unsigned(1 downto 0); -- 00=3x3, 01=4x4, 10=5x5
@@ -47,21 +47,21 @@ begin
                 cpi <= 8;
                 ld_str <= 4;
                 ld_end <= 6;
-		st_str <= 6;
+                st_str <= 6;
                 st_end <= 8;
                 inp_cnt <= 3;
             when "01" =>
                 cpi <= 11;
                 ld_str <= 5;
                 ld_end <= 8;
-		st_str <= 8;
+                st_str <= 8;
                 st_end <= 11;
                 inp_cnt <= 4;
             when others =>
                 cpi <= 14;
                 ld_str <= 6;
                 ld_end <= 10;
-		st_str <= 10;
+                st_str <= 10;
                 st_end <= 14;
                 inp_cnt <= 5;
         end case;
@@ -113,12 +113,12 @@ begin
                             else
                                 proc_cnt <= proc_cnt + 1;
                             end if;
-                            if vdata_i = '1' then 
-				if proc_cnt >= ld_str and proc_cnt <= ld_end - 1 then
-                                	row_cnt <= row_cnt + 1;
-				else
-					row_cnt <= (others=>'0');
-				end if;
+                            if vdata_i = '1' then
+                                if proc_cnt >= ld_str and proc_cnt <= ld_end - 1 then
+                                    row_cnt <= row_cnt + 1;
+                                else
+                                    row_cnt <= (others => '0');
+                                end if;
                             end if;
 
                         end if;
@@ -178,6 +178,10 @@ begin
                         vdata_o <= '1';
                     end if;
 
+                    if proc_cnt = st_end then
+                        mmc_done <= '1';
+                    end if;
+
                 end if;
 
             when others =>
@@ -185,5 +189,5 @@ begin
 
         end case;
     end process;
-    
+
 end architecture;

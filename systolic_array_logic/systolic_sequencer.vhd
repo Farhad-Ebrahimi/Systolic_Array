@@ -77,10 +77,8 @@ begin
                 col_cnt <= (others => '0');
                 row_cnt <= (others => '0');
                 busy <= '0';
-                mmc_done <= '0';
 
             else
-                mmc_done <= '0';
 
                 case state is
                     when LD_KERNEL =>
@@ -97,13 +95,14 @@ begin
 
                         if busy = '0' then
                             if vdata_i = '1' then
-                                if row_cnt >= inp_cnt - 1 then
-                                    busy <= '1';
-                                    row_cnt <= (others => '0');
-                                    proc_cnt <= 0;
-                                else
+                                if row_cnt < inp_cnt - 1 then
                                     row_cnt <= row_cnt + 1;
                                 end if;
+                            end if;
+                            if row_cnt >= inp_cnt - 1 then
+                                busy <= '1';
+                                row_cnt <= (others => '0');
+                                proc_cnt <= 0;
                             end if;
 
                         else -- busy = '1'  
@@ -137,6 +136,7 @@ begin
         rd_en <= '0';
         wr_en <= '0';
         vdata_o <= '0';
+        mmc_done <= '0';
 
         N := inp_cnt;
 

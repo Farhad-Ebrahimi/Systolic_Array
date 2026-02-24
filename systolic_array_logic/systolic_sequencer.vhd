@@ -44,18 +44,18 @@ begin
     begin
         case grid_size is
             when "00" =>
-                cpi <= 8;
+                cpi <= 10;
                 ld_str <= 4;
                 ld_end <= 6;
                 st_str <= 6;
                 st_end <= 8;
                 inp_cnt <= 3;
             when "01" =>
-                cpi <= 11;
+                cpi <= 13;
                 ld_str <= 5;
                 ld_end <= 8;
                 st_str <= 8;
-                st_end <= 11;
+                st_end <= 12;
                 inp_cnt <= 4;
             when others =>
                 cpi <= 14;
@@ -77,7 +77,8 @@ begin
                 col_cnt <= (others => '0');
                 row_cnt <= (others => '0');
                 busy <= '0';
-
+            elsif fifo_full = '1' then
+                null; -- Stall the FSM when output fifo is full
             else
 
                 case state is
@@ -148,6 +149,7 @@ begin
                 end if;
 
             when ROW_STREAM_PROC =>
+            
                 if busy = '0' then
                     if vdata_i = '1' then
                         ld_en(to_integer(row_cnt) + 5) <= '1';
@@ -160,7 +162,7 @@ begin
                         for c in 0 to 4 loop
                             if r < N and c < N then
                                 if proc_cnt >= (r + c) and
-                                    proc_cnt < (r + c + N - 1) then
+                                    proc_cnt < (r + c + N - 3) then
                                     sh_en(r) <= '1'; -- row shift
                                     sh_en(c + 5) <= '1'; -- column shift
                                 end if;
@@ -178,7 +180,7 @@ begin
                         vdata_o <= '1';
                     end if;
 
-                    if proc_cnt = st_end then
+                    if proc_cnt = st_end and fifo_full = '0' then
                         mmc_done <= '1';
                     end if;
 

@@ -4,7 +4,7 @@ use ieee.std_logic_1164.all;
 
 package systolic_pkg is
 
-    constant bin_width  : integer := 32;;
+    constant bin_width  : integer := 32;
     constant csd_inp_width  : integer := 64;
     constant csd_out_width : integer := 128;
 

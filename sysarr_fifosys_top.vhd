@@ -5,60 +5,60 @@ use ieee.numeric_std.all;
 entity dma_systolic_top is
     generic (
         FIFO_DEPTH : integer := 4;
-	    CNTR_WIDTH : integer := 32;
+        CNTR_WIDTH : integer := 32;
         DATA_WIDTH : integer := 128
     );
     port (
-        
-        axi_aresetn     : in  std_logic;
+
+        axi_aresetn : in std_logic;
 
         -- DMA writes to the input FIFO (slave)
-	    s_axis_clk      : in  std_logic;
-        s_axis_tdata    : in  std_logic_vector(DATA_WIDTH-1 downto 0);
-	    s_axis_tkeep    : in  std_logic_vector(DATA_WIDTH/8 - 1 downto 0);
-        s_axis_tvalid   : in  std_logic;
-        s_axis_tready   : out std_logic;
-        s_axis_tlast    : in  std_logic;
-        
-	    -- Matrix Multiplication Core (MMC) clock
-	    mmc_clk         : in  std_logic;
-        
+        s_axis_clk : in std_logic;
+        s_axis_tdata : in std_logic_vector(DATA_WIDTH - 1 downto 0);
+        s_axis_tkeep : in std_logic_vector(DATA_WIDTH/8 - 1 downto 0);
+        s_axis_tvalid : in std_logic;
+        s_axis_tready : out std_logic;
+        s_axis_tlast : in std_logic;
+
+        -- Matrix Multiplication Core (MMC) clock
+        mmc_clk : in std_logic;
+
         -- DMA reads from the output FIFO (master)
-        m_axis_tdata    : out std_logic_vector(DATA_WIDTH-1 downto 0);
-        m_axis_tkeep    : out std_logic_vector(DATA_WIDTH/8 - 1 downto 0);
-        m_axis_tvalid   : out std_logic;
-        m_axis_tready   : in  std_logic;
-        m_axis_tlast    : out std_logic
-        
+        m_axis_tdata : out std_logic_vector(DATA_WIDTH - 1 downto 0);
+        m_axis_tkeep : out std_logic_vector(DATA_WIDTH/8 - 1 downto 0);
+        m_axis_tvalid : out std_logic;
+        m_axis_tready : in std_logic;
+        m_axis_tlast : out std_logic
+
     );
 end entity;
 
 architecture rtl of dma_systolic_top is
-    
+
     -- Internal signals
-    signal mmc_data_out      : std_logic_vector(DATA_WIDTH-1 downto 0);
-    signal mmc_data_valid    : std_logic;
-    signal output_fifo_full  : std_logic;
-    signal input_fifo_rden   : std_logic;
+    signal mmc_data_out : std_logic_vector(DATA_WIDTH - 1 downto 0);
+    signal mmc_data_valid : std_logic;
+    signal output_fifo_full : std_logic;
+    signal input_fifo_rden : std_logic;
 
     -- rst synch for MMC
-    signal mmc_rstn_sync     : std_logic_vector(1 downto 0) := (others => '0');
-    signal safe_mmc_rstn     : std_logic;
-    
+    signal mmc_rstn_sync : std_logic_vector(1 downto 0) := (others => '0');
+    signal safe_mmc_rstn : std_logic;
+
     -- Counter signals
-    signal input_count      : unsigned(CNTR_WIDTH-1 downto 0) := (others => '0');
-    signal output_count     : unsigned(CNTR_WIDTH-1 downto 0) := (others => '0');
-    signal words_to_transfer: unsigned(CNTR_WIDTH-1 downto 0) := (others => '0');
+    signal input_count : unsigned(CNTR_WIDTH - 1 downto 0) := (others => '0');
+    signal output_count : unsigned(CNTR_WIDTH - 1 downto 0) := (others => '0');
+    signal words_to_transfer : unsigned(CNTR_WIDTH - 1 downto 0) := (others => '0');
 
     -- Internal TLAST for the master side
-    signal m_axis_tlast_i   : std_logic;
-    signal m_axis_tvalid_i  : std_logic;
-    signal s_axis_tready_i  : std_logic;
+    signal m_axis_tlast_i : std_logic;
+    signal m_axis_tvalid_i : std_logic;
+    signal s_axis_tready_i : std_logic;
 
 begin
 
     -- safe rst MMC
-    process(mmc_clk, axi_aresetn)
+    process (mmc_clk, axi_aresetn)
     begin
         if axi_aresetn = '0' then
             mmc_rstn_sync <= (others => '0');
@@ -70,50 +70,66 @@ begin
 
     -- INPUT FIFO STAGE (DMA2FPGA)
     input_stage_inst : entity work.input_fifo_axi_wrapper
-        generic map (
+        generic map(
             FIFO_DEPTH => 4,
             DATA_WIDTH => 128
         )
-        port map (
-            s_axis_aclk    => s_axis_clk,
+        port map(
+            s_axis_aclk => s_axis_clk,
             s_axis_aresetn => axi_aresetn,
-            s_axis_tdata   => s_axis_tdata,
-            s_axis_tkeep   => s_axis_tkeep,
-            s_axis_tlast   => s_axis_tlast,
-            s_axis_tvalid  => s_axis_tvalid,
-            s_axis_tready  => s_axis_tready_i, 
+            s_axis_tdata => s_axis_tdata,
+            s_axis_tkeep => s_axis_tkeep,
+            s_axis_tlast => s_axis_tlast,
+            s_axis_tvalid => s_axis_tvalid,
+            s_axis_tready => s_axis_tready_i,
 
-            mmc_clk        => mmc_clk,
-            mmc_rden       => input_fifo_rden,
-            mmc_data       => mmc_data_out,
-            mmc_data_valid => mmc_data_valid
+            mmc_clk => mmc_clk,
+            mmc_rden => input_fifo_rden,
+            mmc_data => input_fifo_data,
+            mmc_data_valid => input_fifo_valid
         );
-
-    -- In-/Outout FIFO data flow control
-    input_fifo_rden <= not output_fifo_full;
+    -- 2. SYSTOLIC ARRAY STAGE
+    core_inst : entity work.csd_top_module
+        generic map(
+            DATA_WIDTH => 128
+        )
+        port map(
+            clk => mmc_clk,
+            rst => safe_mmc_rstn,
+            rd_en => input_fifo_rden,
+            vdata_i => input_fifo_valid,
+            grid_size => grid_size,
+            din => input_fifo_data,
+            dout => output_fifo_din,
+            wr_en => output_fifo_wr_en,
+            vdata_o => output_fifo_valid
+        );
 
     -- 3. OUTPUT FIFO STAGE (FPGA2DMA)
     output_stage_inst : entity work.output_fifo_axi_wrapper
-        generic map (
+        generic map(
             FIFO_DEPTH => 4,
             DATA_WIDTH => 128
         )
-        port map (
-            mmc_clk       => mmc_clk,
-            mmc_aresetn   => safe_mmc_rstn, 
-            mmc_data      => mmc_data_out,
-            mmc_wren      => mmc_data_valid,
+        port map(
+            mmc_clk => mmc_clk,
+            mmc_aresetn => safe_mmc_rstn,
+            mmc_data => output_fifo_din,
+            mmc_wren => output_fifo_wr_en,
             mmc_fifo_full => output_fifo_full,
 
-            m_axis_aclk   => s_axis_clk, 
-            m_axis_tdata  => m_axis_tdata,
-            m_axis_tkeep  => m_axis_tkeep,
+            m_axis_aclk => s_axis_clk,
+            m_axis_tdata => m_axis_tdata,
+            m_axis_tkeep => m_axis_tkeep,
             m_axis_tvalid => m_axis_tvalid_i,
             m_axis_tready => m_axis_tready
         );
 
+    -- Flow Control: Assign top-level status
+    wr_en <= array_wr_en;
+
     -- input words counter (DMA2FPGA)
-    process(s_axis_clk)
+    process (s_axis_clk)
     begin
         if rising_edge(s_axis_clk) then
             if axi_aresetn = '0' then
@@ -134,7 +150,7 @@ begin
     s_axis_tready <= s_axis_tready_i;
 
     -- output words counter (FPGA2DMA)
-    process(s_axis_clk)
+    process (s_axis_clk)
     begin
         if rising_edge(s_axis_clk) then
             if axi_aresetn = '0' then
@@ -152,8 +168,7 @@ begin
     end process;
 
     m_axis_tvalid <= m_axis_tvalid_i;
-    m_axis_tlast_i <= '1' when (output_count = words_to_transfer - 1) and (words_to_transfer /= 0) else '0';
-    m_axis_tlast   <= m_axis_tlast_i;
-
-
+    m_axis_tlast_i <= '1' when (output_count = words_to_transfer - 1) and (words_to_transfer /= 0) else
+        '0';
+    m_axis_tlast <= m_axis_tlast_i;
 end architecture;

@@ -20,8 +20,9 @@ entity dma_systolic_top is
         s_axis_tready : out std_logic;
         s_axis_tlast : in std_logic;
 
-        -- Matrix Multiplication Core (MMC) clock
+        -- Matrix Multiplication Core (MMC) clock and control
         mmc_clk : in std_logic;
+        grid_size : in unsigned(1 downto 0);
 
         -- DMA reads from the output FIFO (master)
         m_axis_tdata : out std_logic_vector(DATA_WIDTH - 1 downto 0);
@@ -35,11 +36,13 @@ end entity;
 
 architecture rtl of dma_systolic_top is
 
-    -- Internal signals
-    signal mmc_data_out : std_logic_vector(DATA_WIDTH - 1 downto 0);
-    signal mmc_data_valid : std_logic;
+    -- Internal signals for FIFO interfaces
+    signal input_fifo_re : std_logic;
+    signal input_fifo_dout : std_logic_vector(DATA_WIDTH - 1 downto 0);
+    signal input_fifo_empty : std_logic;
+    signal output_fifo_we : std_logic;
+    signal output_fifo_din : std_logic_vector(DATA_WIDTH - 1 downto 0);
     signal output_fifo_full : std_logic;
-    signal input_fifo_rden : std_logic;
 
     -- rst synch for MMC
     signal mmc_rstn_sync : std_logic_vector(1 downto 0) := (others => '0');
@@ -83,26 +86,29 @@ begin
             s_axis_tvalid => s_axis_tvalid,
             s_axis_tready => s_axis_tready_i,
 
-            mmc_clk => mmc_clk,
-            mmc_rden => input_fifo_rden,
-            mmc_data => input_fifo_data,
-            mmc_data_valid => input_fifo_valid
+            consumer_clk => mmc_clk,
+            consumer_re => input_fifo_re,
+            consumer_din => input_fifo_dout,
+            fifo_empty => input_fifo_empty
         );
     -- 2. SYSTOLIC ARRAY STAGE
-    core_inst : entity work.csd_top_module
+    core_inst : entity work.systolic_array_top
         generic map(
             DATA_WIDTH => 128
         )
         port map(
-            clk => mmc_clk,
-            rst => safe_mmc_rstn,
-            rd_en => input_fifo_rden,
-            vdata_i => input_fifo_valid,
-            grid_size => grid_size,
-            din => input_fifo_data,
-            dout => output_fifo_din,
-            wr_en => output_fifo_wr_en,
-            vdata_o => output_fifo_valid
+         -- Global Signals
+		clk => mmc_clk,
+		rst => safe_mmc_rstn,
+		grid_size => grid_size,
+		-- Input FIFO Interface
+		input_fifo_re => input_fifo_re,
+		input_fifo_empty => input_fifo_empty,
+		input_fifo_din => input_fifo_dout,
+		-- Output FIFO Interface
+		output_fifo_we => output_fifo_we,
+		output_fifo_full => output_fifo_full,
+		output_fifo_dout => output_fifo_din	
         );
 
     -- 3. OUTPUT FIFO STAGE (FPGA2DMA)
@@ -112,11 +118,11 @@ begin
             DATA_WIDTH => 128
         )
         port map(
-            mmc_clk => mmc_clk,
-            mmc_aresetn => safe_mmc_rstn,
-            mmc_data => output_fifo_din,
-            mmc_wren => output_fifo_wr_en,
-            mmc_fifo_full => output_fifo_full,
+            provider_clk => mmc_clk,
+            provider_aresetn => safe_mmc_rstn,
+            provider_data => output_fifo_din,
+            provider_we => output_fifo_we,
+            output_fifo_full => output_fifo_full,
 
             m_axis_aclk => s_axis_clk,
             m_axis_tdata => m_axis_tdata,
@@ -124,9 +130,6 @@ begin
             m_axis_tvalid => m_axis_tvalid_i,
             m_axis_tready => m_axis_tready
         );
-
-    -- Flow Control: Assign top-level status
-    wr_en <= array_wr_en;
 
     -- input words counter (DMA2FPGA)
     process (s_axis_clk)

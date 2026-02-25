@@ -8,12 +8,12 @@ entity output_fifo_axi_wrapper is
         DATA_WIDTH : integer := 128
     );
     port (
-	-- Matrix Multiplication Core (MMC) writes into the output FIFO
-        mmc_clk         : in  std_logic;
-        mmc_aresetn     : in  std_logic;
-        mmc_data        : in  std_logic_vector(DATA_WIDTH-1 downto 0);
-        mmc_wren        : in  std_logic;
-        mmc_fifo_full   : out std_logic;
+	-- Producer interface (from the systolic array)
+        provider_clk       : in  std_logic;
+        provider_aresetn   : in  std_logic;
+        provider_data      : in  std_logic_vector(DATA_WIDTH-1 downto 0);
+        provider_we        : in  std_logic;
+        output_fifo_full   : out std_logic;
 
 	-- DMA reads from the output FIFO (master)
         m_axis_aclk       : in  std_logic;
@@ -32,7 +32,7 @@ architecture rtl of output_fifo_axi_wrapper is
 
 begin
 
-    fifo_rst <= not mmc_aresetn;
+    fifo_rst <= not provider_aresetn;
 
     m_axis_tvalid <= not fifo_empty;
     fifo_rden <= m_axis_tready;
@@ -47,10 +47,10 @@ begin
     port map (
         rst    => fifo_rst,
         
-        wr_clk => mmc_clk,
-        wr_en  => mmc_wren,
-        din    => mmc_data,
-        full   => mmc_fifo_full,
+        wr_clk => provider_clk,
+        wr_en  => provider_we,
+        din    => provider_data,
+        full   => output_fifo_full,
         
         rd_clk => m_axis_aclk,
         rd_en  => fifo_rden,

@@ -8,16 +8,18 @@ entity systolic_array_top is
 		DATA_WIDTH : integer := 128
 	);
 	port (
+		-- Global Signals
 		clk : in std_logic;
 		rst : in std_logic;
-		rd_en : out std_logic;
-		vdata_i : in std_logic;
-		fifo_full : in std_logic;
 		grid_size : in unsigned(1 downto 0);
-		din : in std_logic_vector(DATA_WIDTH - 1 downto 0);
-		dout : out std_logic_vector(DATA_WIDTH - 1 downto 0);
-		wr_en : out std_logic;
-		vdata_o : out std_logic
+		-- Input FIFO Interface
+		input_fifo_re : out std_logic;
+		input_fifo_empty : in std_logic;
+		input_fifo_din : in std_logic_vector(DATA_WIDTH - 1 downto 0);
+		-- Output FIFO Interface
+		output_fifo_we : out std_logic;
+		output_fifo_full : in std_logic;
+		output_fifo_dout : out std_logic_vector(DATA_WIDTH - 1 downto 0)	
 	);
 end entity;
 
@@ -41,18 +43,21 @@ begin
 
 	sequencer : entity work.mmc_controller
 		port map(
-			clk => clk,
-			rst => rst,
-			sync_cnt => sync_cnt,
-			vdata_i => vdata_i,
-			fifo_full => fifo_full,
-			grid_size => grid_size,
-			rd_en => rd_en,
-			sh_en => sh_en,
-			ld_en => ld_en,
-			wr_en => wr_en,
-			vdata_o => vdata_o,
-			mmc_done => mmc_done
+
+		clk => clk,
+        rst  => rst,
+        -- Input FIFO Control & Status
+        input_fifo_empty => input_fifo_empty,
+        input_fifo_re      => input_fifo_re,
+        -- Output FIFO Control & Status
+        output_fifo_full  => output_fifo_full,
+        output_fifo_we    => output_fifo_we,
+        -- Systolic Array Control Signals
+        mmc_done   => mmc_done,
+        sync_cnt   => sync_cnt,
+        grid_size  => grid_size,
+        sh_en      => sh_en,
+        ld_en      => ld_en
 		);
 
 	GEN_INPUT_SHIFTERS : for i in 0 to 4 generate
@@ -62,7 +67,7 @@ begin
 				rst => rst,
 				sh_en => sh_en(i),
 				ld_en => ld_en(i),
-				din => din, -- Input FIFO
+				din => input_fifo_din,
 				dout => inp_north(i)
 			);
 		SR_WEST : entity work.piso_shift_register
@@ -71,7 +76,7 @@ begin
 				rst => rst,
 				sh_en => sh_en(i + 5),
 				ld_en => ld_en(i + 5),
-				din => din, -- Input FIFO
+				din => input_fifo_din,
 				dout => inp_west(i)
 			);
 
@@ -177,7 +182,7 @@ begin
 	begin
 		if rising_edge(clk) then
 			if rst = '1' then
-				dout <= (others => '0');
+				output_fifo_dout <= (others => '0');
 				bin_res := (others => (others => (others => '0')));
 			else
 				case grid_size is
@@ -193,16 +198,16 @@ begin
 								bin_res(1, 1) := std_logic_vector(signed(tresp(1, 1)) - signed(tresn(1, 1)));
 								bin_res(0, 2) := std_logic_vector(signed(tresp(0, 2)) - signed(tresn(0, 2)));
 								-- 128-bit binary result is ready after C2B conversion of the first row
-								dout <= x"00000000" & bin_res(0, 2) & bin_res(0, 1) & bin_res(0, 0);
+								output_fifo_dout <= x"00000000" & bin_res(0, 2) & bin_res(0, 1) & bin_res(0, 0);
 							when 8 =>
 								bin_res(2, 1) := std_logic_vector(signed(tresp(2, 1)) - signed(tresn(2, 1)));
 								bin_res(1, 2) := std_logic_vector(signed(tresp(1, 2)) - signed(tresn(1, 2)));
 								-- 128-bit binary result is ready after C2B conversion of the second row
-								dout <= x"00000000" & bin_res(1, 2) & bin_res(1, 1) & bin_res(1, 0);
+								output_fifo_dout <= x"00000000" & bin_res(1, 2) & bin_res(1, 1) & bin_res(1, 0);
 							when 9 =>
 								bin_res(2, 2) := std_logic_vector(signed(tresp(2, 2)) - signed(tresn(2, 2)));
 								-- 128-bit binary result is ready after C2B conversion of the third row
-								dout <= x"00000000" & bin_res(2, 2) & bin_res(2, 1) & bin_res(2, 0);
+								output_fifo_dout <= x"00000000" & bin_res(2, 2) & bin_res(2, 1) & bin_res(2, 0);
 							when others =>
 								null;
 						end case;
@@ -224,22 +229,22 @@ begin
 								bin_res(1, 2) := std_logic_vector(signed(tresp(1, 2)) - signed(tresn(1, 2)));
 								bin_res(0, 3) := std_logic_vector(signed(tresp(0, 3)) - signed(tresn(0, 3)));
 								-- 128-bit binary result is ready after C2B conversion of the first row
-								dout <= std_logic_vector(bin_res(0, 0)) & std_logic_vector(bin_res(0, 1)) & std_logic_vector(bin_res(0, 2)) & std_logic_vector(bin_res(0, 3));
+								output_fifo_dout <= std_logic_vector(bin_res(0, 0)) & std_logic_vector(bin_res(0, 1)) & std_logic_vector(bin_res(0, 2)) & std_logic_vector(bin_res(0, 3));
 							when 10 =>
 								bin_res(3, 1) := std_logic_vector(signed(tresp(3, 1)) - signed(tresn(3, 1)));
 								bin_res(2, 2) := std_logic_vector(signed(tresp(2, 2)) - signed(tresn(2, 2)));
 								bin_res(1, 3) := std_logic_vector(signed(tresp(1, 3)) - signed(tresn(1, 3)));
 								-- 128-bit binary result is ready after C2B conversion of the second row
-								dout <= std_logic_vector(bin_res(1, 0)) & std_logic_vector(bin_res(1, 1)) & std_logic_vector(bin_res(1, 2)) & std_logic_vector(bin_res(1, 3));
+								output_fifo_dout <= std_logic_vector(bin_res(1, 0)) & std_logic_vector(bin_res(1, 1)) & std_logic_vector(bin_res(1, 2)) & std_logic_vector(bin_res(1, 3));
 							when 11 =>
 								bin_res(3, 2) := std_logic_vector(signed(tresp(3, 2)) - signed(tresn(3, 2)));
 								bin_res(2, 3) := std_logic_vector(signed(tresp(2, 3)) - signed(tresn(2, 3)));
 								-- 128-bit binary result is ready after C2B conversion of the third row
-								dout <= std_logic_vector(bin_res(2, 0)) & std_logic_vector(bin_res(2, 1)) & std_logic_vector(bin_res(2, 2)) & std_logic_vector(bin_res(2, 3));
+								output_fifo_dout <= std_logic_vector(bin_res(2, 0)) & std_logic_vector(bin_res(2, 1)) & std_logic_vector(bin_res(2, 2)) & std_logic_vector(bin_res(2, 3));
 							when 12 =>
 								bin_res(3, 3) := std_logic_vector(signed(tresp(3, 3)) - signed(tresn(3, 3)));
 								-- 128-bit binary result is ready after C2B conversion of the fourth row
-								dout <= std_logic_vector(bin_res(3, 0)) & std_logic_vector(bin_res(3, 1)) & std_logic_vector(bin_res(3, 2)) & std_logic_vector(bin_res(3, 3));
+								output_fifo_dout <= std_logic_vector(bin_res(3, 0)) & std_logic_vector(bin_res(3, 1)) & std_logic_vector(bin_res(3, 2)) & std_logic_vector(bin_res(3, 3));
 							when others =>
 								null;
 						end case;
@@ -267,32 +272,31 @@ begin
 						--			bin_res(1, 3) := signed(tresp(1, 3)) - signed(tresn(1, 3));
 						--			bin_res(0, 4) := signed(tresp(0, 4)) - signed(tresn(0, 4));
 						--			-- C2B conversion
-						--			dout <= std_logic_vector(bin_res(0, 0)) & std_logic_vector(bin_res(0, 1)) & std_logic_vector(bin_res(0, 2)) & std_logic_vector(bin_res(0, 3)) & std_logic_vector(bin_res(0, 4));
+						--			output_fifo_dout <= std_logic_vector(bin_res(0, 0)) & std_logic_vector(bin_res(0, 1)) & std_logic_vector(bin_res(0, 2)) & std_logic_vector(bin_res(0, 3)) & std_logic_vector(bin_res(0, 4));
 						--		when 11 =>
 						--			bin_res(4, 1) := signed(tresp(4, 1)) - signed(tresn(4, 1));
 						--			bin_res(3, 2) := signed(tresp(3, 2)) - signed(tresn(3, 2));
 						--			bin_res(2, 3) := signed(tresp(2, 3)) - signed(tresn(2, 3));
 						--			bin_res(1, 4) := signed(tresp(1, 4)) - signed(tresn(1, 4));
 						--			-- C2B conversion
-						--			dout <= std_logic_vector(bin_res(1, 0)) & std_logic_vector(bin_res(1, 1)) & std_logic_vector(bin_res(1, 2)) & std_logic_vector(bin_res(1, 3)) & std_logic_vector(bin_res(1, 4));
+						--			output_fifo_dout <= std_logic_vector(bin_res(1, 0)) & std_logic_vector(bin_res(1, 1)) & std_logic_vector(bin_res(1, 2)) & std_logic_vector(bin_res(1, 3)) & std_logic_vector(bin_res(1, 4));
 						--		when 12 =>
 						--			bin_res(4, 2) := signed(tresp(4, 2)) - signed(tresn(4, 2));
 						--			bin_res(3, 3) := signed(tresp(3, 3)) - signed(tresn(3, 3));
 						--			bin_res(2, 4) := signed(tresp(2, 4)) - signed(tresn(2, 4));
 						--			-- C2B conversion
-						--			dout <= std_logic_vector(bin_res(2, 0)) & std_logic_vector(bin_res(2, 1)) & std_logic_vector(bin_res(2, 2)) & std_logic_vector(bin_res(2, 3)) & std_logic_vector(bin_res(2, 4));
+						--			output_fifo_dout <= std_logic_vector(bin_res(2, 0)) & std_logic_vector(bin_res(2, 1)) & std_logic_vector(bin_res(2, 2)) & std_logic_vector(bin_res(2, 3)) & std_logic_vector(bin_res(2, 4));
 						--		when 13 =>
 						--			bin_res(4, 3) := signed(tresp(4, 3)) - signed(tresn(4, 3));
 						--			bin_res(3, 4) := signed(tresp(3, 4)) - signed(tresn(3, 4));
 						--			-- C2B conversion
-						--			dout <= std_logic_vector(bin_res(3, 0)) & std_logic_vector(bin_res(3, 1)) & std_logic_vector(bin_res(3, 2)) & std_logic_vector(bin_res(3, 3)) & std_logic_vector(bin_res(3, 4));
+						--			output_fifo_dout <= std_logic_vector(bin_res(3, 0)) & std_logic_vector(bin_res(3, 1)) & std_logic_vector(bin_res(3, 2)) & std_logic_vector(bin_res(3, 3)) & std_logic_vector(bin_res(3, 4));
 						--		when 14 =>
 						--			bin_res(4, 4) := std_logic_vector(signed(tres44p) + signed(not(tres44n)) + 1);
 						--			-- C2B conversion
-						--			dout <= std_logic_vector(bin_res(4, 0)) & std_logic_vector(bin_res(4, 1)) & std_logic_vector(bin_res(4, 2)) & std_logic_vector(bin_res(4, 3)) & std_logic_vector(bin_res(4, 4));
+						--			output_fifo_dout <= std_logic_vector(bin_res(4, 0)) & std_logic_vector(bin_res(4, 1)) & std_logic_vector(bin_res(4, 2)) & std_logic_vector(bin_res(4, 3)) & std_logic_vector(bin_res(4, 4));
 						--		when others =>
-						--			bin_res := bin_res;
-						--			dout <= dout;
+						--			null;
 						--	end case;
 					when others =>
 						null;

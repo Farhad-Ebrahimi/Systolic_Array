@@ -17,11 +17,11 @@ entity input_fifo_axi_wrapper is
         s_axis_tvalid    : in  std_logic;
         s_axis_tready    : out std_logic;
         
-        -- Matrix Multiplication Core (MMC) reads from the input FIFO
-        mmc_clk        : in  std_logic;
-        mmc_rden       : in  std_logic;
-        mmc_data       : out std_logic_vector(DATA_WIDTH-1 downto 0);
-        mmc_data_valid : out std_logic
+        -- Consumer interface (to the systolic array)
+        consumer_clk     : in  std_logic;
+        consumer_re      : in  std_logic;
+        consumer_din     : out std_logic_vector(DATA_WIDTH-1 downto 0);
+        fifo_empty       : out std_logic
     );
 end entity;
 
@@ -29,7 +29,6 @@ architecture rtl of input_fifo_axi_wrapper is
 
     signal fifo_wren  : std_logic;
     signal fifo_full  : std_logic;
-    signal fifo_empty : std_logic;
     signal fifo_rst   : std_logic;
 
 begin
@@ -52,12 +51,10 @@ begin
         din    => s_axis_tdata,
         full   => fifo_full,
         
-        rd_clk => mmc_clk,
-        rd_en  => mmc_rden,
-        dout   => mmc_data,
+        rd_clk => consumer_clk,
+        rd_en  => consumer_re,
+        dout   => consumer_din,
         empty  => fifo_empty
     );
-
-    mmc_data_valid <= not fifo_empty;
 
 end architecture;

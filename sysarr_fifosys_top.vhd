@@ -49,6 +49,7 @@ architecture rtl of dma_systolic_top is
     signal safe_mmc_rstn : std_logic;
 
     -- Counter signals
+    signal kernel_size : integer range 0 to 7;
     signal input_count : unsigned(CNTR_WIDTH - 1 downto 0) := (others => '0');
     signal output_count : unsigned(CNTR_WIDTH - 1 downto 0) := (others => '0');
     signal words_to_transfer : unsigned(CNTR_WIDTH - 1 downto 0) := (others => '0');
@@ -59,6 +60,10 @@ architecture rtl of dma_systolic_top is
     signal s_axis_tready_i : std_logic;
 
 begin
+
+    --   
+    kernel_size <= 3 when grid_size = "00" else 4 
+        when grid_size = "01" else 5;
 
     -- safe rst MMC
     process (mmc_clk, axi_aresetn)
@@ -97,18 +102,18 @@ begin
             DATA_WIDTH => 128
         )
         port map(
-         -- Global Signals
-		clk => mmc_clk,
-		rst => safe_mmc_rstn,
-		grid_size => grid_size,
-		-- Input FIFO Interface
-		input_fifo_re => input_fifo_re,
-		input_fifo_empty => input_fifo_empty,
-		input_fifo_din => input_fifo_dout,
-		-- Output FIFO Interface
-		output_fifo_we => output_fifo_we,
-		output_fifo_full => output_fifo_full,
-		output_fifo_dout => output_fifo_din	
+            -- Global Signals
+            clk => mmc_clk,
+            rst => safe_mmc_rstn,
+            grid_size => grid_size,
+            -- Input FIFO Interface
+            input_fifo_re => input_fifo_re,
+            input_fifo_empty => input_fifo_empty,
+            input_fifo_din => input_fifo_dout,
+            -- Output FIFO Interface
+            output_fifo_we => output_fifo_we,
+            output_fifo_full => output_fifo_full,
+            output_fifo_dout => output_fifo_din
         );
 
     -- 3. OUTPUT FIFO STAGE (FPGA2DMA)
@@ -171,7 +176,7 @@ begin
     end process;
 
     m_axis_tvalid <= m_axis_tvalid_i;
-    m_axis_tlast_i <= '1' when (output_count = words_to_transfer - 1) and (words_to_transfer /= 0) else
-        '0';
+    m_axis_tlast_i <= '1' when (words_to_transfer >= 2 * kernel_size - 1)
+        and (output_count = (words_to_transfer - kernel_size)) else '0';
     m_axis_tlast <= m_axis_tlast_i;
 end architecture;

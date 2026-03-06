@@ -16,6 +16,7 @@ entity mmc_controller is
         mmc_done : out std_logic;
         sync_cnt : out integer range 0 to 15;
         grid_size : in unsigned(1 downto 0);
+        mux_sel : out std_logic_vector(9 downto 0);
         sh_en : out std_logic_vector(9 downto 0);
         ld_en : out std_logic_vector(9 downto 0)
     );
@@ -25,10 +26,20 @@ architecture rtl of mmc_controller is
 
     type state_type is (LD_KERNEL, ROW_STREAM_PROC);
     signal state : state_type := LD_KERNEL;
+    
+    signal busy : std_logic := '0';
     signal proc_cnt : integer range 0 to 15 := 0;
+    signal state_dbg : integer range 0 to 3 := 0;
     signal col_cnt : unsigned(2 downto 0) := (others => '0');
     signal row_cnt : unsigned(2 downto 0) := (others => '0');
-    signal busy : std_logic := '0';
+    
+    -- attribute mark_debug : string;
+    
+    -- attribute mark_debug of state_dbg   : signal is "true";
+    -- attribute mark_debug of proc_cnt  : signal is "true";
+    -- attribute mark_debug of row_cnt : signal is "true";
+    -- attribute mark_debug of col_cnt   : signal is "true";
+    -- attribute mark_debug of busy  : signal is "true";
 
     -- Config parameters based on grid size
     signal cpi, ld_str, ld_end, st_str, st_end, inp_cnt : integer range 0 to 15;
@@ -36,6 +47,10 @@ architecture rtl of mmc_controller is
 begin
 
     sync_cnt <= proc_cnt;
+    
+    state_dbg <= 0 when state = LD_KERNEL else
+             1 when state = ROW_STREAM_PROC else
+             3;
 
     process (grid_size)
     begin
@@ -125,6 +140,7 @@ begin
         variable N : integer;
     begin
         -- Defaults
+        mux_sel <= (others => '0');
         sh_en <= (others => '0');
         ld_en <= (others => '0');
         input_fifo_re <= '0';
@@ -153,6 +169,11 @@ begin
                                 if proc_cnt >= (r + c) and proc_cnt < (r + c + N - 3) then
                                     sh_en(r) <= '1';
                                     sh_en(c + 5) <= '1';
+                                end if;
+                                if proc_cnt >= (r + c - 1) and proc_cnt < (r + c + N - 4) then
+                                    mux_sel(r) <= '1';      -- Row West input active
+                                    mux_sel(c + 5) <= '1';  -- Col North input active
+                                  
                                 end if;
                             end if;
                         end loop;

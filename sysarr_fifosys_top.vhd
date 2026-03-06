@@ -44,9 +44,19 @@ architecture rtl of dma_systolic_top is
     signal output_fifo_din : std_logic_vector(DATA_WIDTH - 1 downto 0);
     signal output_fifo_full : std_logic;
 
-    -- rst synch for MMC
-    signal mmc_rstn_sync : std_logic_vector(1 downto 0) := (others => '0');
-    signal safe_mmc_rstn : std_logic;
+    -- attribute mark_debug : string;
+    -- 
+    -- attribute mark_debug of input_fifo_re : signal is "true";
+    -- attribute mark_debug of input_fifo_dout   : signal is "true";
+    -- attribute mark_debug of input_fifo_empty : signal is "true";
+    -- attribute mark_debug of output_fifo_we   : signal is "true";
+    -- attribute mark_debug of output_fifo_din  : signal is "true";
+    -- attribute mark_debug of output_fifo_full : signal is "true";
+
+    -- Reset synchronization signals
+    signal mmc_rst_sync : std_logic_vector(1 downto 0) := (others => '1');
+    signal mmc_rst_high : std_logic;
+    signal mmc_aresetn  : std_logic;
 
     -- Counter signals
     signal kernel_size : integer range 0 to 7;
@@ -60,21 +70,22 @@ architecture rtl of dma_systolic_top is
     signal s_axis_tready_i : std_logic;
 
 begin
-
-    --   
+ 
     kernel_size <= 3 when grid_size = "00" else 4 
-        when grid_size = "01" else 5;
+        when grid_size = "01" else 5;     
 
-    -- safe rst MMC
+    -- Synchronize AXI reset to MMC clock domain
     process (mmc_clk, axi_aresetn)
     begin
         if axi_aresetn = '0' then
-            mmc_rstn_sync <= (others => '0');
+            mmc_rst_sync <= (others => '1'); 
         elsif rising_edge(mmc_clk) then
-            mmc_rstn_sync <= mmc_rstn_sync(0) & '1';
+            mmc_rst_sync <= mmc_rst_sync(0) & '0'; 
         end if;
     end process;
-    safe_mmc_rstn <= mmc_rstn_sync(1);
+
+    mmc_rst_high <= mmc_rst_sync(1);     -- '1' during reset, '0' during run
+    mmc_aresetn  <= not mmc_rst_sync(1); -- '0' during reset, '1' during run
 
     -- INPUT FIFO STAGE (DMA2FPGA)
     input_stage_inst : entity work.input_fifo_axi_wrapper
@@ -104,7 +115,7 @@ begin
         port map(
             -- Global Signals
             clk => mmc_clk,
-            rst => safe_mmc_rstn,
+            rst => mmc_rst_high,
             grid_size => grid_size,
             -- Input FIFO Interface
             input_fifo_re => input_fifo_re,
@@ -124,7 +135,7 @@ begin
         )
         port map(
             provider_clk => mmc_clk,
-            provider_aresetn => safe_mmc_rstn,
+            provider_aresetn => mmc_aresetn,
             provider_data => output_fifo_din,
             provider_we => output_fifo_we,
             output_fifo_full => output_fifo_full,
@@ -142,6 +153,7 @@ begin
         if rising_edge(s_axis_clk) then
             if axi_aresetn = '0' then
                 input_count <= (others => '0');
+                words_to_transfer <= (others => '0');
             else
                 if (s_axis_tvalid = '1' and s_axis_tready_i = '1') then
                     if s_axis_tlast = '1' then

@@ -27,24 +27,25 @@ end entity;
 
 architecture rtl of input_fifo_axi_wrapper is
 
-    signal fifo_wren  : std_logic;
-    signal fifo_full  : std_logic;
-    signal fifo_rst   : std_logic;
+    signal fifo_wren : std_logic;
+    signal fifo_full : std_logic;
+    signal fifo_rst  : std_logic; -- Internal active-high reset
 
 begin
     
-    fifo_wren     <= s_axis_tvalid;
-    s_axis_tready <= not fifo_full;
-    
     fifo_rst <= not s_axis_aresetn;
+    
+    fifo_wren     <= s_axis_tvalid and (not fifo_full);
+    s_axis_tready <= (not fifo_full) and s_axis_aresetn;
     
     data_buffer_inst : entity work.async_fifo
     generic map (
         ADDR_WIDTH => FIFO_DEPTH,
-	DATA_WIDTH => DATA_WIDTH
+        DATA_WIDTH => DATA_WIDTH
     )
     port map (
-        rst    => fifo_rst,
+       
+        rst    => fifo_rst, 
         
         wr_clk => s_axis_aclk,
         wr_en  => fifo_wren,

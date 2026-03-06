@@ -27,26 +27,26 @@ end entity;
 architecture rtl of output_fifo_axi_wrapper is
 
     signal fifo_empty : std_logic;
-    signal fifo_rst   : std_logic;
     signal fifo_rden  : std_logic;
+    signal fifo_rst   : std_logic; -- Internal Active-High Reset
 
 begin
 
     fifo_rst <= not provider_aresetn;
 
     m_axis_tvalid <= not fifo_empty;
-    fifo_rden <= m_axis_tready;
+    fifo_rden     <= m_axis_tready and (not fifo_empty);
 
-    m_axis_tkeep <= (others=>'1');
+    m_axis_tkeep <= (others => '1');
 
     data_buffer_inst : entity work.async_fifo
     generic map (
         ADDR_WIDTH => FIFO_DEPTH,
-	DATA_WIDTH => DATA_WIDTH
+        DATA_WIDTH => DATA_WIDTH
     )
     port map (
-        rst    => fifo_rst,
-        
+        rst    => fifo_rst, 
+               
         wr_clk => provider_clk,
         wr_en  => provider_we,
         din    => provider_data,
@@ -57,6 +57,5 @@ begin
         dout   => m_axis_tdata,
         empty  => fifo_empty
     );
-
 
 end architecture;

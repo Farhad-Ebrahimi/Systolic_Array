@@ -19,7 +19,7 @@ entity systolic_array_top is
 		-- Output FIFO Interface
 		output_fifo_we : out std_logic;
 		output_fifo_full : in std_logic;
-		output_fifo_dout : out std_logic_vector(DATA_WIDTH - 1 downto 0)	
+		output_fifo_dout : out std_logic_vector(DATA_WIDTH - 1 downto 0)
 	);
 end entity;
 
@@ -46,21 +46,21 @@ begin
 	sequencer : entity work.mmc_controller
 		port map(
 
-		clk => clk,
-        rst  => rst,
-        -- Input FIFO Control & Status
-        input_fifo_empty => input_fifo_empty,
-        input_fifo_re      => input_fifo_re,
-        -- Output FIFO Control & Status
-        output_fifo_full  => output_fifo_full,
-        output_fifo_we    => output_fifo_we,
-        -- Systolic Array Control Signals
-        mmc_done   => mmc_done,
-        sync_cnt   => sync_cnt,
-        grid_size  => grid_size,
-        mux_sel    => mux_sel,
-        sh_en      => sh_en,
-        ld_en      => ld_en
+			clk => clk,
+			rst => rst,
+			-- Input FIFO Control & Status
+			input_fifo_empty => input_fifo_empty,
+			input_fifo_re => input_fifo_re,
+			-- Output FIFO Control & Status
+			output_fifo_full => output_fifo_full,
+			output_fifo_we => output_fifo_we,
+			-- Systolic Array Control Signals
+			mmc_done => mmc_done,
+			sync_cnt => sync_cnt,
+			grid_size => grid_size,
+			mux_sel => mux_sel,
+			sh_en => sh_en,
+			ld_en => ld_en
 		);
 
 	GEN_INPUT_SHIFTERS : for i in 0 to 4 generate
@@ -84,8 +84,6 @@ begin
 			);
 
 	end generate GEN_INPUT_SHIFTERS;
-
-	
 
 	GEN_B2C_CONVERTERS : for i in 0 to 4 generate
 
@@ -132,8 +130,10 @@ begin
 
 	gen_mux : for k in 0 to 4 generate
 	begin
-    		mux_west(k)  <= csd_west_reg(k)  when mux_sel(k) = '1' else (others => '0');
-    		mux_north(k) <= csd_north_reg(k) when mux_sel(k + 5) = '1' else (others => '0');
+		mux_west(k) <= csd_west_reg(k) when mux_sel(k) = '1' else
+		(others => '0');
+		mux_north(k) <= csd_north_reg(k) when mux_sel(k + 5) = '1' else
+		(others => '0');
 	end generate;
 
 	-- Systolic Array Instance
@@ -216,39 +216,37 @@ begin
 						end case;
 					when "01" => -- 4x4
 						case sync_cnt is
-							when 5 =>
-								bin_res(0, 0) := std_logic_vector(signed(tresp(0, 0)) - signed(tresn(0, 0)));
-
-							when 6 =>
-								bin_res(1, 0) := std_logic_vector(signed(tresp(1, 0)) - signed(tresn(1, 0)));
-								bin_res(0, 1) := std_logic_vector(signed(tresp(0, 1)) - signed(tresn(0, 1)));
-							when 7 =>
-								bin_res(2, 0) := std_logic_vector(signed(tresp(2, 0)) - signed(tresn(2, 0)));
-								bin_res(1, 1) := std_logic_vector(signed(tresp(1, 1)) - signed(tresn(1, 1)));
-								bin_res(0, 2) := std_logic_vector(signed(tresp(0, 2)) - signed(tresn(0, 2)));
 							when 8 =>
-								bin_res(3, 0) := std_logic_vector(signed(tresp(3, 0)) - signed(tresn(3, 0)));
-								bin_res(2, 1) := std_logic_vector(signed(tresp(2, 1)) - signed(tresn(2, 1)));
-								bin_res(1, 2) := std_logic_vector(signed(tresp(1, 2)) - signed(tresn(1, 2)));
+								bin_res(0, 0) := std_logic_vector(signed(tresp(0, 0)) - signed(tresn(0, 0)));
+								bin_res(0, 1) := std_logic_vector(signed(tresp(0, 1)) - signed(tresn(0, 1)));
+								bin_res(0, 2) := std_logic_vector(signed(tresp(0, 2)) - signed(tresn(0, 2)));
 								bin_res(0, 3) := std_logic_vector(signed(tresp(0, 3)) - signed(tresn(0, 3)));
 								-- 128-bit binary result is ready after C2B conversion of the first row
 								output_fifo_dout <= std_logic_vector(bin_res(0, 0)) & std_logic_vector(bin_res(0, 1)) & std_logic_vector(bin_res(0, 2)) & std_logic_vector(bin_res(0, 3));
 							when 9 =>
-								bin_res(3, 1) := std_logic_vector(signed(tresp(3, 1)) - signed(tresn(3, 1)));
-								bin_res(2, 2) := std_logic_vector(signed(tresp(2, 2)) - signed(tresn(2, 2)));
+								bin_res(1, 0) := std_logic_vector(signed(tresp(1, 0)) - signed(tresn(1, 0)));
+								bin_res(1, 1) := std_logic_vector(signed(tresp(1, 1)) - signed(tresn(1, 1)));
+								bin_res(1, 2) := std_logic_vector(signed(tresp(1, 2)) - signed(tresn(1, 2)));
 								bin_res(1, 3) := std_logic_vector(signed(tresp(1, 3)) - signed(tresn(1, 3)));
 								-- 128-bit binary result is ready after C2B conversion of the second row
 								output_fifo_dout <= std_logic_vector(bin_res(1, 0)) & std_logic_vector(bin_res(1, 1)) & std_logic_vector(bin_res(1, 2)) & std_logic_vector(bin_res(1, 3));
 							when 10 =>
-								bin_res(3, 2) := std_logic_vector(signed(tresp(3, 2)) - signed(tresn(3, 2)));
+								bin_res(2, 0) := std_logic_vector(signed(tresp(2, 0)) - signed(tresn(2, 0)));
+								bin_res(2, 1) := std_logic_vector(signed(tresp(2, 1)) - signed(tresn(2, 1)));
+								bin_res(2, 2) := std_logic_vector(signed(tresp(2, 2)) - signed(tresn(2, 2)));
 								bin_res(2, 3) := std_logic_vector(signed(tresp(2, 3)) - signed(tresn(2, 3)));
 								-- 128-bit binary result is ready after C2B conversion of the third row
 								output_fifo_dout <= std_logic_vector(bin_res(2, 0)) & std_logic_vector(bin_res(2, 1)) & std_logic_vector(bin_res(2, 2)) & std_logic_vector(bin_res(2, 3));
 							when 11 =>
+								bin_res(3, 0) := std_logic_vector(signed(tresp(3, 0)) - signed(tresn(3, 0)));
+								bin_res(3, 1) := std_logic_vector(signed(tresp(3, 1)) - signed(tresn(3, 1)));
+								bin_res(3, 2) := std_logic_vector(signed(tresp(3, 2)) - signed(tresn(3, 2)));
 								bin_res(3, 3) := std_logic_vector(signed(tresp(3, 3)) - signed(tresn(3, 3)));
 								-- 128-bit binary result is ready after C2B conversion of the fourth row
 								output_fifo_dout <= std_logic_vector(bin_res(3, 0)) & std_logic_vector(bin_res(3, 1)) & std_logic_vector(bin_res(3, 2)) & std_logic_vector(bin_res(3, 3));
 							when others =>
+								-- Reset bin_res when not in output phase to prevent state leakage between iterations
+								bin_res := (others => (others => (others => '0')));
 								null;
 						end case;
 						--when "10" => -- 5x5

@@ -44,15 +44,6 @@ architecture rtl of dma_systolic_top is
     signal output_fifo_din : std_logic_vector(DATA_WIDTH - 1 downto 0);
     signal output_fifo_full : std_logic;
 
-    -- attribute mark_debug : string;
-    -- 
-    -- attribute mark_debug of input_fifo_re : signal is "true";
-    -- attribute mark_debug of input_fifo_dout   : signal is "true";
-    -- attribute mark_debug of input_fifo_empty : signal is "true";
-    -- attribute mark_debug of output_fifo_we   : signal is "true";
-    -- attribute mark_debug of output_fifo_din  : signal is "true";
-    -- attribute mark_debug of output_fifo_full : signal is "true";
-
     -- Reset synchronization signals
     signal mmc_rst_sync : std_logic_vector(1 downto 0) := (others => '1');
     signal mmc_rst_high : std_logic;
@@ -68,6 +59,24 @@ architecture rtl of dma_systolic_top is
     signal m_axis_tlast_i : std_logic;
     signal m_axis_tvalid_i : std_logic;
     signal s_axis_tready_i : std_logic;
+    
+    
+    -- Debug attributes for internal signals
+    attribute mark_debug : string;
+     
+    attribute mark_debug of input_fifo_re     : signal is "true";
+    attribute mark_debug of input_fifo_dout   : signal is "true";
+    attribute mark_debug of input_fifo_empty  : signal is "true";
+    attribute mark_debug of output_fifo_we    : signal is "true";
+    attribute mark_debug of output_fifo_din   : signal is "true";
+    attribute mark_debug of output_fifo_full  : signal is "true";
+    attribute mark_debug of m_axis_tvalid_i   : signal is "true";
+    attribute mark_debug of m_axis_tlast_i    : signal is "true";
+    attribute mark_debug of kernel_size       : signal is "true";
+    attribute mark_debug of input_count       : signal is "true";
+    attribute mark_debug of output_count      : signal is "true";
+    attribute mark_debug of words_to_transfer : signal is "true";
+
 
 begin
  
@@ -188,7 +197,7 @@ begin
     end process;
 
     m_axis_tvalid <= m_axis_tvalid_i;
-    m_axis_tlast_i <= '1' when (words_to_transfer >= 2 * kernel_size - 1)
-        and (output_count = (words_to_transfer - kernel_size)) else '0';
+    m_axis_tlast_i <= '1' when (m_axis_tvalid_i = '1') and (words_to_transfer > 0) 
+        and (output_count = (words_to_transfer - (kernel_size + 1))) else '0';
     m_axis_tlast <= m_axis_tlast_i;
 end architecture;

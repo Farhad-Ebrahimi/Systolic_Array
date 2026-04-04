@@ -48,6 +48,9 @@ architecture rtl of dma_systolic_top is
     signal mmc_rst_sync : std_logic_vector(1 downto 0) := (others => '1');
     signal mmc_rst_high : std_logic;
     signal mmc_aresetn  : std_logic;
+       -- Grid size synchronization signals
+    signal sync1 : unsigned(1 downto 0);
+    signal grid_size_sync : unsigned(1 downto 0);
 
     -- Counter signals
     signal kernel_size : integer range 0 to 7;
@@ -62,20 +65,23 @@ architecture rtl of dma_systolic_top is
     
     
     -- Debug attributes for internal signals
-    attribute mark_debug : string;
+--    attribute mark_debug : string;
      
-    attribute mark_debug of input_fifo_re     : signal is "true";
-    attribute mark_debug of input_fifo_dout   : signal is "true";
-    attribute mark_debug of input_fifo_empty  : signal is "true";
-    attribute mark_debug of output_fifo_we    : signal is "true";
-    attribute mark_debug of output_fifo_din   : signal is "true";
-    attribute mark_debug of output_fifo_full  : signal is "true";
-    attribute mark_debug of m_axis_tvalid_i   : signal is "true";
-    attribute mark_debug of m_axis_tlast_i    : signal is "true";
-    attribute mark_debug of kernel_size       : signal is "true";
-    attribute mark_debug of input_count       : signal is "true";
-    attribute mark_debug of output_count      : signal is "true";
-    attribute mark_debug of words_to_transfer : signal is "true";
+--    attribute mark_debug of input_fifo_re     : signal is "true";
+--    attribute mark_debug of input_fifo_dout   : signal is "true";
+--    attribute mark_debug of input_fifo_empty  : signal is "true";
+--    attribute mark_debug of output_fifo_we    : signal is "true";
+--    attribute mark_debug of output_fifo_din   : signal is "true";
+--    attribute mark_debug of output_fifo_full  : signal is "true";
+--    attribute mark_debug of m_axis_tvalid_i   : signal is "true";
+--    attribute mark_debug of m_axis_tlast_i    : signal is "true";
+--    attribute mark_debug of kernel_size       : signal is "true";
+--    attribute mark_debug of input_count       : signal is "true";
+--    attribute mark_debug of output_count      : signal is "true";
+--    attribute mark_debug of words_to_transfer : signal is "true";
+
+attribute keep_hierarchy : string;
+attribute keep_hierarchy of core_inst : label is "yes";
 
 
 begin
@@ -90,6 +96,15 @@ begin
             mmc_rst_sync <= (others => '1'); 
         elsif rising_edge(mmc_clk) then
             mmc_rst_sync <= mmc_rst_sync(0) & '0'; 
+        end if;
+    end process;
+    
+    -- Synchronize grid_size to MMC clock domain
+    process (mmc_clk)
+    begin
+        if rising_edge(mmc_clk) then
+            sync1 <= grid_size;
+            grid_size_sync <= sync1;
         end if;
     end process;
 
@@ -125,7 +140,7 @@ begin
             -- Global Signals
             clk => mmc_clk,
             rst => mmc_rst_high,
-            grid_size => grid_size,
+            grid_size => grid_size_sync,
             -- Input FIFO Interface
             input_fifo_re => input_fifo_re,
             input_fifo_empty => input_fifo_empty,

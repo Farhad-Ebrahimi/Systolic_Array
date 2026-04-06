@@ -23,7 +23,6 @@ architecture behavioral of csd_pe is
     signal mul_res : std_logic_vector(output_width - 1 downto 0) := (others => '0');
     signal mac_res : std_logic_vector(129 downto 0) := (others => '0');
     signal mac_reg : std_logic_vector(output_width - 1 downto 0) := (others => '0');
-    signal outp_south_reg, outp_east_reg : std_logic_vector(input_width - 1 downto 0) := (others => '0');
 begin
 
     csd_mul_instance : entity work.csd_mul
@@ -48,21 +47,19 @@ begin
         if rising_edge(clk) then
             if rst = '1' then
                 mac_reg <= (others => '0');
-                outp_east_reg <= (others => '0');
-                outp_south_reg <= (others => '0');
+                outp_east <= (others => '0');
+                outp_south <= (others => '0');
             elsif result_rst = '1' then
                 mac_reg <= (others => '0');
             else
                 mac_reg <= mac_res (output_width - 1 downto 0);
-                outp_east_reg <= inp_west;
-                outp_south_reg <= inp_north;
+                outp_east <= inp_west;
+                outp_south <= inp_north;
             end if;
         end if;
     end process;
 
     -- Output assignments
     result <= mac_reg;
-    outp_east <= outp_east_reg;
-    outp_south <= outp_south_reg;
 
 end architecture;

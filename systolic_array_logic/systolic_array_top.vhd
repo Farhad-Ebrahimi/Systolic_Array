@@ -41,6 +41,18 @@ architecture Behavioral of systolic_array_top is
 	signal csd_west_reg, csd_north_reg : vector_io_type(0 to 4);
 	signal tresp, tresn : result_matrix_type_bin(0 to 4, 0 to 4);
 	signal mux_west, mux_north : vector_io_type(0 to 4);
+	
+    signal mux_sel_reg : std_logic_vector(9 downto 0);
+    signal sh_en_reg   : std_logic_vector(9 downto 0);
+    signal ld_en_reg   : std_logic_vector(9 downto 0);
+    signal input_re_reg  : std_logic;
+    signal output_we_reg : std_logic;
+    signal mmc_done_reg  : std_logic;
+    signal sync_cnt_reg  : integer range 0 to 15;
+    signal input_fifo_re_i  : std_logic;
+    signal output_fifo_we_i  : std_logic;
+
+
 begin
 
 	sequencer : entity work.mmc_controller
@@ -50,10 +62,10 @@ begin
 			rst => rst,
 			-- Input FIFO Control & Status
 			input_fifo_empty => input_fifo_empty,
-			input_fifo_re => input_fifo_re,
+			input_fifo_re => input_fifo_re_i,
 			-- Output FIFO Control & Status
 			output_fifo_full => output_fifo_full,
-			output_fifo_we => output_fifo_we,
+			output_fifo_we => output_fifo_we_i,
 			-- Systolic Array Control Signals
 			mmc_done => mmc_done,
 			sync_cnt => sync_cnt,
@@ -62,14 +74,44 @@ begin
 			sh_en => sh_en,
 			ld_en => ld_en
 		);
+	
+
+
+-- Pipeline the control signals to match csd_west_reg/csd_north_reg
+process(clk)
+begin
+    if rising_edge(clk) then
+        if rst = '1' then
+            mux_sel_reg <= (others => '0');
+            sh_en_reg   <= (others => '0');
+            ld_en_reg   <= (others => '0');
+            input_re_reg  <= '0';
+            output_we_reg <= '0';
+            mmc_done_reg  <= '0';
+            sync_cnt_reg  <= 0;
+        else
+            mux_sel_reg   <= mux_sel;
+            sh_en_reg     <= sh_en;
+            ld_en_reg     <= ld_en;
+            input_re_reg  <= input_fifo_re_i;
+            output_we_reg <= output_fifo_we_i;
+            mmc_done_reg  <= mmc_done;
+            sync_cnt_reg  <= sync_cnt;
+        end if;
+    end if;
+end process;
+
+input_fifo_re  <= input_re_reg;
+output_fifo_we <= output_we_reg;
+
 
 	GEN_INPUT_SHIFTERS : for i in 0 to 4 generate
 		SR_NORTH : entity work.piso_shift_register
 			port map(
 				clk => clk,
 				rst => rst,
-				sh_en => sh_en(i),
-				ld_en => ld_en(i),
+				sh_en => sh_en_reg(i),
+				ld_en => ld_en_reg(i),
 				din => input_fifo_din,
 				dout => inp_north(i)
 			);
@@ -77,8 +119,8 @@ begin
 			port map(
 				clk => clk,
 				rst => rst,
-				sh_en => sh_en(i + 5),
-				ld_en => ld_en(i + 5),
+				sh_en => sh_en_reg(i + 5),
+				ld_en => ld_en_reg(i + 5),
 				din => input_fifo_din,
 				dout => inp_west(i)
 			);
@@ -130,9 +172,9 @@ begin
 
 	gen_mux : for k in 0 to 4 generate
 	begin
-		mux_west(k) <= csd_west_reg(k) when mux_sel(k) = '1' else
+		mux_west(k) <= csd_west_reg(k) when mux_sel_reg(k) = '1' else
 		(others => '0');
-		mux_north(k) <= csd_north_reg(k) when mux_sel(k + 5) = '1' else
+		mux_north(k) <= csd_north_reg(k) when mux_sel_reg(k + 5) = '1' else
 		(others => '0');
 	end generate;
 
@@ -146,7 +188,7 @@ begin
 		port map(
 			clk => clk,
 			rst => rst,
-			result_rst => mmc_done,
+			result_rst => mmc_done_reg,
 			inp_west => mux_west,
 			inp_north => mux_north,
 			all_results => final_results
@@ -190,7 +232,7 @@ begin
 			else
 				case grid_size is
 					when "00" => -- 3x3
-						case sync_cnt is
+						case sync_cnt_reg is
 							when 4 =>
 								bin_res(0, 0) := std_logic_vector(signed(tresp(0, 0)) - signed(tresn(0, 0)));
 							when 5 =>
@@ -215,7 +257,7 @@ begin
 								null;
 						end case;
 					when "01" => -- 4x4
-						case sync_cnt is
+						case sync_cnt_reg is
 							when 8 =>
 								bin_res(0, 0) := std_logic_vector(signed(tresp(0, 0)) - signed(tresn(0, 0)));
 								bin_res(0, 1) := std_logic_vector(signed(tresp(0, 1)) - signed(tresn(0, 1)));

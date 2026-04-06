@@ -26,7 +26,7 @@ architecture rtl of async_fifo is
 
     type mem_type is array (0 to 2**ADDR_WIDTH - 1) of std_logic_vector(DATA_WIDTH - 1 downto 0);
     signal mem : mem_type;
-
+    
     attribute ram_style : string;
     attribute ram_style of mem : signal is "block";
 
@@ -37,40 +37,44 @@ architecture rtl of async_fifo is
     signal rd_ptr_sync1, rd_ptr_sync2 : unsigned(ADDR_WIDTH downto 0) := (others => '0');
     signal wr_ptr_sync1, wr_ptr_sync2 : unsigned(ADDR_WIDTH downto 0) := (others => '0');
 
-    signal full_i, empty_i : std_logic;
+    -- Attributes to notify Vivado of CDC paths
+    attribute ASYNC_REG : string;
+    attribute ASYNC_REG of rd_ptr_sync1, rd_ptr_sync2 : signal is "true";
+    attribute ASYNC_REG of wr_ptr_sync1, wr_ptr_sync2 : signal is "true";
 
-    function bin2gray(b : unsigned) return unsigned is
-    begin
-        return (b xor (b srl 1));
-    end function;
+    signal full_i, empty_i : std_logic;
 
 begin
 
     -- Write into FIFo
     process(wr_clk, rst)
+        variable next_wr_bin : unsigned(ADDR_WIDTH downto 0);
     begin
         if rst = '1' then
             wr_ptr_bin  <= (others => '0');
             wr_ptr_gray <= (others => '0');
         elsif rising_edge(wr_clk) then
             if wr_en = '1' and full_i = '0' then
+                next_wr_bin := wr_ptr_bin + 1;
                 mem(to_integer(wr_ptr_bin(ADDR_WIDTH-1 downto 0))) <= din;
-                wr_ptr_bin  <= wr_ptr_bin + 1;
-                wr_ptr_gray <= bin2gray(wr_ptr_bin + 1);
+                wr_ptr_bin  <= next_wr_bin;
+                wr_ptr_gray <= next_wr_bin xor (next_wr_bin srl 1);
             end if;
         end if;
     end process;
 
     -- Read from FIFO (FWFT)
     process(rd_clk, rst)
+        variable next_rd_bin : unsigned(ADDR_WIDTH downto 0);
     begin
         if rst = '1' then
             rd_ptr_bin  <= (others => '0');
             rd_ptr_gray <= (others => '0');
         elsif rising_edge(rd_clk) then
             if rd_en = '1' and empty_i = '0' then
-                rd_ptr_bin  <= rd_ptr_bin + 1;
-                rd_ptr_gray <= bin2gray(rd_ptr_bin + 1);
+                next_rd_bin := rd_ptr_bin + 1;
+                rd_ptr_bin  <= next_rd_bin;
+                rd_ptr_gray <= next_rd_bin xor (next_rd_bin srl 1);
             end if;
         end if;
     end process;

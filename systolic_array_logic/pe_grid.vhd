@@ -6,20 +6,20 @@ use work.systolic_pkg.all;
 entity pe_grid is
     generic (
         GRID_SIZE : integer := 5;
-        INPUT_WIDTH : integer := 64;
+        INPUT_WIDTH : integer := 32;
         OUTPUT_WIDTH : integer := 128
     );
     port (
         clk, rst : in std_logic;
         result_rst : in std_logic;
-        inp_west : in vector_io_type(0 to GRID_SIZE - 1);
-        inp_north : in vector_io_type(0 to GRID_SIZE - 1);
+        inp_west : in vector_io_type_bin(0 to GRID_SIZE - 1);
+        inp_north : in vector_io_type_bin(0 to GRID_SIZE - 1);
 
-        all_results : out result_matrix_type -- 5*5
+        all_results : out result_matrix_type_bin -- 5*5
     );
 end pe_grid;
 
-architecture Behavioral of pe_grid is
+architecture Behavioral of pe_grid is 
 
     type grid_signal is array (0 to GRID_SIZE, 0 to GRID_SIZE) of std_logic_vector(INPUT_WIDTH - 1 downto 0);
     signal horizontal_wire : grid_signal;
@@ -38,11 +38,7 @@ begin
     gen_rows : for i in 0 to GRID_SIZE - 1 generate
         gen_cols : for j in 0 to GRID_SIZE - 1 generate
 
-            PE_inst : entity work.csd_pe
-                generic map(
-                    input_width => INPUT_WIDTH,
-                    output_width => OUTPUT_WIDTH
-                )
+            PE_inst : entity work.bin_pe
                 port map(
                     clk => clk,
                     rst => rst,
@@ -51,7 +47,7 @@ begin
                     inp_west => horizontal_wire(i, j),
                     outp_south => vertical_wire(i + 1, j),
                     outp_east => horizontal_wire(i, j + 1),
-                    result => all_results(i, j)
+                    result  => all_results(i, j)
                 );
 
         end generate;

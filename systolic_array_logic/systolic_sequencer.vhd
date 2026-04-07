@@ -63,11 +63,11 @@ begin
                 st_end <= 8;
                 inp_cnt <= 3;
             when "01" => -- 4x4
-                cpi <= 13;
-                ld_str <= 5;
-                ld_end <= 8;
-                st_str <= 9;
-                st_end <= 12;
+                cpi <= 11;
+                ld_str <= 4;
+                ld_end <= 7;
+                st_str <= 7;
+                st_end <= 10;
                 inp_cnt <= 4;
             when others => -- 5x5
                 cpi <= 14;

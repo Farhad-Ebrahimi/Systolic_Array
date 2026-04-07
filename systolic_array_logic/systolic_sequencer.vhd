@@ -64,8 +64,8 @@ begin
                 inp_cnt <= 3;
             when "01" => -- 4x4
                 cpi <= 11;
-                ld_str <= 4;
-                ld_end <= 7;
+                ld_str <= 3;
+                ld_end <= 6;
                 st_str <= 7;
                 st_end <= 10;
                 inp_cnt <= 4;

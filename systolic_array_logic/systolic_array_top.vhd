@@ -184,16 +184,16 @@ output_fifo_we <= output_we_reg;
 						end case;
 					when "01" => -- 4x4
 						case sync_cnt_reg is
-							when 7 =>
+							when 6 =>
 								-- concat the first row of final results into output_fifo_dout 
 								output_fifo_dout <= final_results(0, 0) & final_results(0, 1) & final_results(0, 2) & final_results(0, 3);
-							when 8 =>
+							when 7 =>
 								-- concat the second row of final results into output_fifo_dout 
 								output_fifo_dout <= final_results(1, 0) & final_results(1, 1) & final_results(1, 2) & final_results(1, 3);
-							when 9 =>
+							when 8 =>
 								-- 128-bit binary result is ready after C2B conversion of the third row
 								output_fifo_dout <= final_results(2, 0) & final_results(2, 1) & final_results(2, 2) & final_results(2, 3);
-							when 10 =>
+							when 9 =>
 								-- 128-bit binary result is ready after C2B conversion of the fourth row
 								output_fifo_dout <= final_results(3, 0) & final_results(3, 1) & final_results(3, 2) & final_results(3, 3);
 							when others =>
